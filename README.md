@@ -1,4 +1,37 @@
-# Bhanu Bank
+# Bhanu Bank • Web V2
+
+Bhanu Bank is a browser-based banking simulator for practising transfers between fictional accounts. **V2 is the main project.** The hosted deployment is private. Access to the GitHub repository does not give access to the hosted app.
+
+## Try the web version
+
+1. Open the private site with an authorized browser and select **Create account**. Use a fictional name, a unique username and an original practice password. Enter 1000 as the opening balance.
+2. Sign out and create a second practice account with a zero balance, or use a separate authorized browser session.
+3. Sign in to the first account, choose **Transfer**, select the recipient by name and username, and send ₹250.
+4. Review the details, confirm once and open the receipt. Refresh the second account to see the credit. The two balances should be ₹750 and ₹250.
+5. Use search and filters to find payments. Print the filtered statement or a single receipt and choose **Save as PDF** in your browser.
+
+## How V2 works
+
+The [web project](web/) uses a JavaScript Worker and a shared D1 database. One ledger entry records both sides of a transfer. The app checks available funds in the same SQL statement, stores integer paise and rejects duplicate submissions using a transaction ID. Browser sessions use expiring cookies. A visible dashboard refreshes automatically about every 12 seconds when no dialog is open.
+
+The simulator lists practice usernames and display names for recipient selection. Use fictional information only. Never use a real banking password or enter financial details. No real funds, external payments or automatic migration from desktop accounts are supported.
+
+## Development
+
+With Node.js 24 installed, run the following commands from the repository root.
+
+```sh
+cd web
+npm test
+npm run build
+npm run validate
+```
+
+See [the web guide](web/README.md) for deployment details.
+
+---
+
+# V1 • Desktop and terminal edition
 
 A Python banking simulator for practising account management, input validation and SQLite transactions. Use the terminal or the Tkinter desktop app. Both interfaces share the same local accounts.
 
