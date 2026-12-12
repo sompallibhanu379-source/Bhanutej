@@ -10,7 +10,7 @@ class Desktop:
     def __init__(self, root, bank):
         self.root, self.bank = root, bank
         root.title("Bhanu Bank • Practice simulator")
-        root.minsize(750, 515)
+        root.minsize(780, 600)
         tk.Label(root, text="   Bhanu Bank     /     Local simulator", anchor="w",
                  font=("Helvetica", 18, "bold"), fg="white", bg="#143049", pady=18).pack(fill="x")
         self.body = ttk.Frame(root, padding=24)
@@ -27,39 +27,104 @@ class Desktop:
         entry.pack(fill="x")
         return entry
 
-    def welcome(self):
+    def welcome(self, selected=None):
         self.bank.logout()
         self.clear()
-        ttk.Label(self.body, text="Use fictional details and a practice PIN. New accounts start at ₹0.",
-                  wraplength=650).pack(anchor="w", pady=(0, 18))
-        for creating in (False, True):
-            title = "Create account" if creating else "Log in"
-            box = ttk.LabelFrame(self.body, text=title, padding=18)
-            box.pack(side="left", expand=True, fill="both", padx=6)
-            identity = self.field(box, "Account holder name" if creating else "Account number")
-            pin = self.field(box, "4-digit PIN", True)
-            ttk.Button(box, text=title, command=lambda c=creating, i=identity, p=pin:
-                       self.authenticate(c, i, p)).pack(pady=18, fill="x")
+        tabs = ttk.Notebook(self.body)
+        tabs.pack(fill="both", expand=True)
+        login = ttk.Frame(tabs, padding=16)
+        create = ttk.Frame(tabs, padding=16)
+        tabs.add(login, text="  Log in  ")
+        tabs.add(create, text="  Create account  ")
+        self.tabs = tabs
+        self.saved = self.bank.accounts()
+        labels = [f"#{number}   •   {name}" for number, name in self.saved]
+        ttk.Label(login, text="Choose a practice account saved on this computer").pack(anchor="w")
+        self.picker = ttk.Combobox(login, state="readonly", values=labels)
+        self.picker.pack(fill="x", pady=8)
+        self.pin = self.field(login, "4-digit PIN", True)
+        self.picker.bind("<<ComboboxSelected>>", lambda event: self.pin.delete(0, "end"))
+        self.pin.bind("<Return>", lambda event: self.sign_in())
+        self.login_button = ttk.Button(login, text="Log in", command=self.sign_in)
+        self.login_button.pack(pady=16, fill="x")
+        if not labels:
+            self.login_button.configure(state="disabled")
+            ttk.Label(login, text="No saved accounts yet. Choose Create account.").pack()
+            tabs.select(create)
+        elif selected is not None:
+            self.picker.current(next(i for i, row in enumerate(self.saved) if row[0] == selected))
+            ttk.Label(login, text=f"Account #{selected} created and selected. Enter your PIN above.").pack()
+            self.pin.focus_set()
+        else:
+            self.picker.set("Select your account…")
+        ttk.Button(login, text="Refresh account list", command=self.welcome).pack(pady=8)
 
-    def authenticate(self, creating, identity, pin):
-        value = pin.get()
-        pin.delete(0, "end")
+        ttk.Label(create, text="Use a fictional name and practice PIN. Names appear in the local account list.").pack(anchor="w")
+        self.name = self.field(create, "Account holder name")
+        self.new_pin = self.field(create, "New 4-digit PIN", True)
+        self.confirm = self.field(create, "Confirm PIN", True)
+        self.opening = self.field(create, "Opening deposit in ₹ (optional, leave blank for ₹0)")
+        self.create_button = ttk.Button(create, text="Create account", command=self.register)
+        self.create_button.pack(pady=12, fill="x")
+        tabs.bind("<<NotebookTabChanged>>", self.clear_pins)
+
+    def clear_pins(self, event):
+        for field in (self.pin, self.new_pin, self.confirm):
+            field.delete(0, "end")
+
+    def register(self):
         try:
-            if creating:
-                number = self.bank.create(identity.get(), value)
-                identity.delete(0, "end")
-                messagebox.showinfo("Account created", f"Save your account number to log in: {number}")
-            else:
-                self.bank.login(identity.get(), value)
-                self.dashboard()
+            if self.new_pin.get() != self.confirm.get():
+                raise ValueError("PINs do not match. Enter both again.")
+            number = self.bank.create(self.name.get(), self.new_pin.get(), self.opening.get())
         except (ValueError, sqlite3.Error) as error:
-            messagebox.showerror("Account", str(error))
+            self.new_pin.delete(0, "end")
+            self.confirm.delete(0, "end")
+            messagebox.showerror("Account not created", str(error))
+            return
+        self.welcome(number)
+
+    def sign_in(self):
+        try:
+            index = self.picker.current()
+            if index < 0:
+                raise ValueError("Select your account first.")
+            pin = self.pin.get()
+            self.pin.delete(0, "end")
+            self.bank.login(str(self.saved[index][0]), pin)
+        except (ValueError, sqlite3.Error) as error:
+            messagebox.showerror("Login", str(error))
+            return
+        self.dashboard()
+
+    def change_pin(self):
+        from tkinter.simpledialog import askstring
+        values = []
+        for prompt in ("Current PIN", "New 4-digit PIN", "Confirm new PIN"):
+            value = askstring("Change PIN", prompt, show="*", parent=self.root)
+            if value is None:
+                return
+            values.append(value)
+        old, new, repeat = values
+        if new != repeat:
+            messagebox.showerror("Change PIN", "New PINs do not match.")
+            return
+        try:
+            self.bank.change_pin(old, new)
+        except (ValueError, sqlite3.Error) as error:
+            if self.bank.current is None:
+                self.welcome()
+            messagebox.showerror("PIN unchanged", str(error))
+            return
+        self.welcome()
+        messagebox.showinfo("PIN changed", "Log in again with your new PIN.")
 
     def dashboard(self):
         self.clear()
         top = ttk.Frame(self.body)
         top.pack(fill="x")
         ttk.Button(top, text="Log out", command=self.welcome).pack(side="right")
+        ttk.Button(top, text="Change PIN", command=self.change_pin).pack(side="right")
         self.heading = ttk.Label(top, font=("Helvetica", 16, "bold"), wraplength=520)
         self.heading.pack(side="left")
         form = ttk.Frame(self.body)

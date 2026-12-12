@@ -24,9 +24,22 @@ python3 Bhanu.py
 
 No pip packages are required.
 
+## Update an existing Mac installation
+
+Close the old window. In the existing Bhanutej repository folder run the following commands.
+
+```sh
+git pull --ff-only
+python3 Bhanu.py --gui
+```
+
+The desktop login tab lists local practice accounts by number and name. Pick the matching number if names repeat. Enter the original four digits, including any leading zero. If no accounts appear, check that you are using the same Mac and macOS user as before. Refresh the list after creating an account in another window.
+
+The Create account tab asks for the PIN twice and accepts an optional positive opening deposit. The new account is selected automatically. Use Change PIN after login to replace a known PIN. Anyone using the same macOS profile can see the account list. Balances and history are shown in the app only after login.
+
 ## Try a complete example
 
-1. Create an account for Bhanu, choose a four-digit practice PIN and save the account number.
+1. Create an account for Bhanu, choose a four-digit practice PIN and save the account number. Leave the opening deposit blank.
 2. Log in with that number and PIN. The opening balance is ₹0.00.
 3. Deposit ₹1,000, deposit ₹500 and withdraw ₹200. Enter amounts as plain numbers like `1000` or `25.50`.
 4. Check the balance of **₹1,300.00**. The mini statement shows up to five recent entries, newest first. Full history shows all entries.

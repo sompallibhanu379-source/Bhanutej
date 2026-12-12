@@ -58,7 +58,12 @@ class Bank:
         """)
         self.current = None
 
-    def create(self, name, pin):
+    def accounts(self):
+        """Local simulator picker. Never expose balances or PIN data here."""
+        return self.db.execute("SELECT id,name FROM accounts ORDER BY id DESC").fetchall()
+
+    def create(self, name, pin, opening=""):
+        amount = parse_amount(opening) if opening.strip() else 0
         name = name.strip()
         if not name or len(name) > 50 or not name.isprintable():
             raise ValueError("Enter a name between 1 and 50 printable characters.")
@@ -66,10 +71,13 @@ class Bank:
             raise ValueError("PIN must contain exactly four digits.")
         salt = secrets.token_bytes(16)
         with self.db:
-            return self.db.execute(
+            number = self.db.execute(
                 "INSERT INTO accounts(name,salt,digest) VALUES(?,?,?)",
                 (name, salt, pin_hash(pin, salt))
             ).lastrowid
+            if amount:
+                self._post(number, amount, "Opening deposit")
+            return number
 
     def logout(self):
         self.current = None
@@ -77,16 +85,18 @@ class Bank:
     def login(self, number, pin):
         self.logout()
         number = account_number(number)
+        if not re.fullmatch("[0-9]{4}", pin):
+            raise ValueError("Enter exactly four digits, including any leading zero.")
         row = self.db.execute(
             "SELECT salt,digest,failures,retry_at FROM accounts WHERE id=?", (number,)
         ).fetchone()
         now = int(time.time())
         if not row:
-            raise ValueError("Incorrect account number or PIN.")
+            raise ValueError("Account not found on this computer.")
         salt, digest, failures, retry_at = row
         if now < retry_at:
             raise ValueError(f"Try again in {retry_at - now} seconds.")
-        valid = bool(re.fullmatch("[0-9]{4}", pin)) and hmac.compare_digest(
+        valid = hmac.compare_digest(
             pin_hash(pin, salt), digest
         )
         attempts = 0 if valid else failures + 1
@@ -97,8 +107,19 @@ class Bank:
         if locked:
             raise ValueError("Three failed attempts. Try again in 30 seconds.")
         if not valid:
-            raise ValueError("Incorrect account number or PIN.")
+            raise ValueError(f"Incorrect PIN for account #{number}. Check the selected account.")
         self.current = number
+
+    def change_pin(self, current_pin, new_pin):
+        self.summary()
+        if not re.fullmatch("[0-9]{4}", new_pin) or current_pin == new_pin:
+            raise ValueError("Choose a different four-digit PIN.")
+        self.login(str(self.current), current_pin)
+        salt = secrets.token_bytes(16)
+        with self.db:
+            self.db.execute("UPDATE accounts SET salt=?,digest=? WHERE id=?",
+                            (salt, pin_hash(new_pin, salt), self.current))
+        self.logout()
 
     def summary(self):
         if self.current is None:

@@ -103,3 +103,59 @@ class BankingTests(unittest.TestCase):
         self.assertIn("₹500.00", app.heading.cget("text"))
         app.welcome()
         self.assertIsNone(self.b.current)
+
+    def test_creation_and_pin_update(self):
+        with self.assertRaises(ValueError):
+            self.b.create("Demo", "0123", "-100")
+        self.assertEqual(len(self.b.accounts()), 1)
+        number = str(self.b.create("Demo", "0123", "100.05"))
+        self.b.login(number, "0123")
+        self.assertEqual(self.b.history()[0][2:], (10005, 10005))
+        with self.assertRaises(ValueError):
+            self.b.change_pin("9999", "0124")
+        self.assertIsNone(self.b.current)
+        self.b.login(number, "0123")
+        self.b.change_pin("0123", "0124")
+        self.assertIsNone(self.b.current)
+        with self.assertRaises(ValueError):
+            self.b.login(number, "0123")
+        self.b.login(number, "0124")
+        self.assertEqual(self.b.summary(), ("Demo", 10005))
+
+    @unittest.skipUnless(sys.platform in ("darwin", "win32") or os.environ.get("DISPLAY"),
+                         "requires a graphical display")
+    def test_three_desktop_accounts(self):
+        import tkinter as tk
+        from desktop import Desktop
+        root = tk.Tk()
+        self.addCleanup(root.destroy)
+        app = Desktop(root, self.b)
+        examples = [("Demo", "0012"), ("Demo", "3322"), ("Third", "5555")]
+        with patch("desktop.messagebox.showerror") as error:
+            for number, (name, pin) in enumerate(examples, 2):
+                app.tabs.select(1)
+                root.update()
+                app.name.insert(0, name)
+                app.new_pin.insert(0, pin)
+                app.confirm.insert(0, pin)
+                app.create_button.invoke()
+                root.update()
+                self.assertEqual(app.saved[app.picker.current()][0], number)
+                app.pin.insert(0, pin)
+                app.login_button.invoke()
+                root.update()
+                self.assertEqual(self.b.current, number)
+                app.welcome()
+            error.assert_not_called()
+            self.b.db.close()
+            reopened = Bank(self.path)
+            self.addCleanup(reopened.db.close)
+            app.bank = reopened
+            for number, (name, pin) in enumerate(examples, 2):
+                app.welcome()
+                root.update()
+                app.picker.current(app.saved.index((number, name)))
+                app.pin.insert(0, pin)
+                app.login_button.invoke()
+                self.assertEqual(reopened.current, number)
+            error.assert_not_called()
