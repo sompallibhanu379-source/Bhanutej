@@ -1,103 +1,79 @@
-def create_account():
-    name = input("Enter Account Holder Name: ")
-    pin = input("Set Your 4-Digit PIN: ")
-    
-    print("Account Created Successfully")
-    print("Welcome", name)
+"""Run with python3 Bhanu.py or python3 Bhanu.py --gui."""
+import argparse
+from getpass import getpass
+import sqlite3
 
-create_account()
+from bank import Bank, money
 
-# 2. Deposit System
 
-balance = 1000
+def console(bank):
+    print("Bhanu Bank | Local practice accounts only. Use a fictional PIN.")
+    while True:
+        try:
+            if bank.current is None:
+                choice = input("\n1 Create account   2 Login   0 Exit\n> ").strip()
+                if choice == "0":
+                    return
+                if choice == "1":
+                    number = bank.create(input("Name: "), getpass("New 4-digit PIN: "))
+                    print(f"Account #{number} created. Save this number to log in.")
+                elif choice == "2":
+                    bank.login(input("Account number: "), getpass("PIN: "))
+                else:
+                    print("Choose 1, 2 or 0.")
+                continue
 
-def deposit():
-    global balance
-    
-    amount = float(input("Enter Deposit Amount: "))
-    balance = balance + amount
-    
-    print("Amount Deposited Successfully")
-    print("Current Balance =", balance)
+            name, balance = bank.summary()
+            print(f"\n{name}  •  Account #{bank.current}  •  Balance {money(balance)}")
+            choice = input("1 Deposit   2 Withdraw   3 Transfer   4 Balance\n"
+                           "5 History   6 Mini statement   7 Logout   0 Exit\n> ").strip()
+            if choice == "0":
+                return
+            if choice == "7":
+                bank.logout()
+            elif choice in ("1", "2", "3"):
+                action = {"1": "Deposit", "2": "Withdraw", "3": "Transfer"}[choice]
+                target = input("Recipient account number: ") if choice == "3" else ""
+                bank.transact(action, input("Amount in rupees: "), target)
+                print(f"{action} successful.")
+            elif choice in ("5", "6"):
+                print("Mini statement (last 5)" if choice == "6" else "Full history")
+                rows = bank.history(5 if choice == "6" else -1)
+                if not rows:
+                    print("No transactions yet.")
+                for date, detail, change, after in rows:
+                    print(f"{date} | {detail} | {money(change)} | Balance {money(after)}")
+            elif choice != "4":
+                print("Choose a listed option.")
+        except (ValueError, sqlite3.Error) as error:
+            print(error)
 
-deposit()
 
-# 3. Withdrawal System
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--gui", action="store_true", help="Open the desktop app")
+    args = parser.parse_args()
+    bank = Bank()
+    try:
+        if args.gui:
+            try:
+                import tkinter as tk
+                from desktop import Desktop
+            except ImportError:
+                parser.error("Tkinter unavailable. Run python3 Bhanu.py for terminal mode.")
+            try:
+                root = tk.Tk()
+            except tk.TclError:
+                parser.error("No desktop display. Run python3 Bhanu.py for terminal mode.")
+            Desktop(root, bank)
+            root.mainloop()
+        else:
+            console(bank)
+    except (EOFError, KeyboardInterrupt):
+        print("\nGoodbye.")
+    finally:
+        bank.db.close()
 
-balance = 5000
 
-def withdraw():
-    global balance
-    
-    amount = float(input("Enter Withdrawal Amount: "))
-    
-    if amount <= balance:
-        balance = balance - amount
-        print("Withdrawal Successful")
-        print("Remaining Balance =", balance)
-    else:
-        print("Insufficient Balance")
-
-withdraw()
-
-# 4. Balance Inquiry
-
-balance = 3500
-
-def check_balance():
-    print("Your Current Balance is =", balance)
-
-check_balance()
-
-# 5. Transaction History
-
-transactions = [
-    "Deposited ₹1000",
-    "Withdrawn ₹500",
-    "Deposited ₹2000"
-]
-
-def transaction_history():
-    print("Transaction History")
-    
-    for t in transactions:
-        print(t)
-
-transaction_history()
-
-# 6. PIN-Based Authentication
-
-original_pin = "1234"
-
-def login():
-    entered_pin = input("Enter Your PIN: ")
-    
-    if entered_pin == original_pin:
-        print("Login Successful")
-    else:
-        print("Incorrect PIN")
-
-login()
-
-# 7. Mini Statement Generation
-
-name = "John"
-balance = 4500
-
-transactions = [
-    "Deposited ₹1000",
-    "Withdrawn ₹500",
-    "Deposited ₹2000"
-]
-
-def mini_statement():
-    print("----- MINI STATEMENT -----")
-    print("Account Holder :", name)
-    print("Available Balance :", balance)
-    
-    print("\nRecent Transactions:")
-    
-    for t in transactions:
-        print(t)
-
-mini_statement()
+if __name__ == "__main__":
+    main()
