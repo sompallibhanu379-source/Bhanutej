@@ -159,3 +159,42 @@ class BankingTests(unittest.TestCase):
                 app.login_button.invoke()
                 self.assertEqual(reopened.current, number)
             error.assert_not_called()
+
+    @unittest.skipUnless(sys.platform in ("darwin", "win32") or os.environ.get("DISPLAY"),
+                         "requires a graphical display")
+    def test_recipient_picker(self):
+        import tkinter as tk
+        from desktop import Desktop
+        root = tk.Tk()
+        self.addCleanup(root.destroy)
+        app = Desktop(root, self.b)
+        self.b.login(self.id, "6789")
+        self.b.transact("Deposit", "100")
+        app.dashboard()
+        app.action.set("Transfer")
+        app.action.event_generate("<<ComboboxSelected>>")
+        root.update()
+        app.amount.insert(0, "25")
+        with patch("desktop.messagebox.showinfo") as info, patch("desktop.messagebox.askyesno") as ask:
+            app.submit()
+            self.assertEqual(info.call_args.args[0], "No recipients")
+            first = self.b.create("Sai", "0123")
+            second = self.b.create("Sai", "4567")
+            app.submit()
+            self.assertEqual(info.call_args.args[0], "Choose recipient")
+            ask.assert_not_called()
+            self.assertTrue(app.target.instate(["readonly"]))
+            self.assertEqual(list(app.recipients.values()), [str(second), str(first)])
+            app.target.current(1)
+            ask.return_value = False
+            app.submit()
+            self.assertEqual(self.b.summary()[1], 10000)
+            self.assertIn(f"#{first}  •  Sai", ask.call_args.args[1])
+            ask.return_value = True
+            app.submit()
+            self.assertEqual(self.b.summary()[1], 7500)
+            self.assertEqual(app.target.current(), -1)
+            self.b.login(str(first), "0123")
+            self.assertEqual(self.b.summary()[1], 2500)
+            self.b.login(str(second), "4567")
+            self.assertEqual(self.b.summary()[1], 0)

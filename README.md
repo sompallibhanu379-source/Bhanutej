@@ -43,7 +43,7 @@ The Create account tab asks for the PIN twice and accepts an optional positive o
 2. Log in with that number and PIN. The opening balance is ₹0.00.
 3. Deposit ₹1,000, deposit ₹500 and withdraw ₹200. Enter amounts as plain numbers like `1000` or `25.50`.
 4. Check the balance of **₹1,300.00**. The mini statement shows up to five recent entries, newest first. Full history shows all entries.
-5. Log out and create a second account. Log back into the first account and transfer ₹100 to the second account number. The balances should be ₹1,200 and ₹100.
+5. Log out and create a second account. Log back into the first account and choose **Transfer**. In the desktop app, select the second account from the recipient list, enter 100 and click **Continue**. Check the name and number before confirming. Only other accounts saved on this computer appear. In terminal mode, type the recipient number when prompted. The balances should be ₹1,200 and ₹100.
 6. Close and reopen the program. Log in again to check that the balance and history were saved.
 
 ## How it works

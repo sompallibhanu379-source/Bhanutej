@@ -133,12 +133,16 @@ class Desktop:
                                    state="readonly", width=12)
         self.action.current(0)
         self.action.pack(side="left", anchor="s")
-        for title, key in (("Amount (₹)", "amount"), ("Recipient account", "target")):
-            box = ttk.Frame(form)
-            box.pack(side="left", padx=8, expand=True, fill="x")
-            entry = self.field(box, title)
-            entry.configure(width=15)
-            setattr(self, key, entry)
+        amount_box = ttk.Frame(form)
+        amount_box.pack(side="left", padx=8, fill="x")
+        self.amount = self.field(amount_box, "Amount (₹)")
+        self.amount.configure(width=14)
+        recipient_box = ttk.Frame(form)
+        recipient_box.pack(side="left", padx=8, expand=True, fill="x")
+        ttk.Label(recipient_box, text="Recipient on this computer").pack(anchor="w", pady=(12, 4))
+        self.target = ttk.Combobox(recipient_box, state="disabled", width=26,
+                                   postcommand=self.load_recipients)
+        self.target.pack(fill="x")
         self.action.bind("<<ComboboxSelected>>", self.toggle)
         self.toggle()
         ttk.Button(form, text="Continue", command=self.submit).pack(side="right", anchor="s")
@@ -160,10 +164,20 @@ class Desktop:
         self.refresh()
 
     def toggle(self, event=None):
-        self.target.configure(state="normal")
-        self.target.delete(0, "end")
-        if self.action.get() != "Transfer":
-            self.target.configure(state="disabled")
+        self.target.set("")
+        self.recipients = {}
+        self.target.configure(state="disabled", values=())
+        if self.action.get() == "Transfer":
+            self.target.configure(state="readonly")
+            self.load_recipients()
+
+    def load_recipients(self):
+        self.recipients = {f"#{number}  •  {name}": str(number)
+                           for number, name in self.bank.accounts()
+                           if number != self.bank.current}
+        self.target.configure(values=list(self.recipients))
+        if self.target.get() not in self.recipients:
+            self.target.set("Choose recipient…" if self.recipients else "No other accounts yet")
 
     def refresh(self):
         name, balance = self.bank.summary()
@@ -173,8 +187,19 @@ class Desktop:
             self.rows.insert("", "end", values=(date, detail, money(change), money(after)))
 
     def submit(self):
-        action, value, target = self.action.get(), self.amount.get(), self.target.get()
-        destination = f" to #{target}" if action == "Transfer" else ""
+        action, value = self.action.get(), self.amount.get()
+        target = destination = ""
+        if action == "Transfer":
+            self.load_recipients()
+            label = self.target.get()
+            if not self.recipients:
+                messagebox.showinfo("No recipients", "Log out and create a second practice account on this computer.")
+                return
+            if label not in self.recipients:
+                messagebox.showinfo("Choose recipient", "Select a recipient from the list first.")
+                return
+            target = self.recipients[label]
+            destination = f" to {label}"
         if not messagebox.askyesno("Confirm transaction", f"{action} ₹{value}{destination}?"):
             return
         try:
